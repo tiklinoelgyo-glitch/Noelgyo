@@ -1,0 +1,223 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ma Boutique Togo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/dist/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- BARRE DE NAVIGATION -->
+    <nav class="bg-white p-4 shadow-md sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-red-600">LOMÉ <span class="text-black">SHOP</span></h1>
+            <div class="flex items-center space-x-4">
+                <button onclick="ouvrirAdmin()" class="text-gray-500"><i class="fa-solid fa-lock"></i></button>
+                <div class="relative cursor-pointer" onclick="togglePanier()">
+                    <i class="fa-solid fa-cart-shopping text-2xl"></i>
+                    <span id="cart-count" class="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full px-1.5">0</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- BANNIÈRE -->
+    <div class="bg-red-600 text-white p-10 text-center">
+        <h2 class="text-3xl font-bold mb-2">MODE & STYLE AU TOGO</h2>
+        <p>Vente de vêtements, chaussures et sacs de qualité</p>
+    </div>
+
+    <!-- GRILLE PRODUITS -->
+    <div class="container mx-auto p-4">
+        <div id="grid-produits" class="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <!-- Les produits apparaîtront ici -->
+        </div>
+    </div>
+
+    <!-- PANIER (CACHÉ PAR DÉFAUT) -->
+    <div id="cart-panel" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden">
+        <div class="bg-white w-80 h-full ml-auto p-6 shadow-xl flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="font-bold text-xl uppercase">Votre Panier</h3>
+                <button onclick="togglePanier()" class="text-3xl">&times;</button>
+            </div>
+            <div id="cart-content" class="flex-1 overflow-y-auto space-y-4">
+                <p class="text-gray-500 italic">Le panier est vide.</p>
+            </div>
+            <div class="border-t pt-4">
+                <p class="text-xl font-bold mb-4">Total: <span id="cart-total">0</span> FCFA</p>
+                <button onclick="commanderWhatsApp()" class="w-full bg-green-600 text-white py-4 rounded-lg font-bold flex items-center justify-center">
+                    <i class="fa-brands fa-whatsapp mr-2 text-2xl"></i> Commander sur WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INTERFACE ADMIN (CACHÉE PAR DÉFAUT) -->
+    <div id="admin-modal" class="fixed inset-0 bg-white z-[200] hidden p-6 overflow-y-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-red-600 underline">Gestion de la boutique</h2>
+            <button onclick="document.getElementById('admin-modal').classList.add('hidden')" class="bg-gray-200 px-4 py-2 rounded">Fermer</button>
+        </div>
+        <form id="form-produit" class="space-y-4 max-w-lg mx-auto bg-gray-50 p-6 rounded-xl border">
+            <h3 class="font-bold border-b pb-2">Ajouter un nouvel article</h3>
+            <input type="text" id="nom" placeholder="Nom de l'article" class="w-full p-3 border rounded" required>
+            <input type="number" id="prix" placeholder="Prix en FCFA" class="w-full p-3 border rounded" required>
+            <select id="categorie" class="w-full p-3 border rounded">
+                <option value="Habits">Habits</option>
+                <option value="Chaussures">Chaussures</option>
+                <option value="Sacs">Sacs</option>
+            </select>
+            <input type="url" id="img" placeholder="Lien de l'image (URL)" class="w-full p-3 border rounded" required>
+            <button type="submit" class="w-full bg-black text-white py-3 rounded font-bold uppercase">Publier sur mon site</button>
+        </form>
+        <div class="mt-10 border-t pt-6 max-w-lg mx-auto">
+            <h3 class="font-bold mb-4">Vos articles en ligne :</h3>
+            <div id="admin-list" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <script>
+        // On stocke les données localement sur votre téléphone/ordinateur
+        let produits = JSON.parse(localStorage.getItem('togo_shop_db')) || [];
+        let panier = [];
+
+        function afficherProduits() {
+            const grid = document.getElementById('grid-produits');
+            grid.innerHTML = '';
+            if (produits.length === 0) {
+                grid.innerHTML = '<p class="col-span-full text-center text-gray-500 py-20">Aucun produit en ligne. Allez dans Admin pour en ajouter.</p>';
+                return;
+            }
+            produits.forEach((p, index) => {
+                grid.innerHTML += `
+                    <div class="bg-white rounded-xl shadow-md overflow-hidden">
+                        <img src="${p.img}" class="w-full h-48 object-cover">
+                        <div class="p-4 text-center">
+                            <h4 class="font-bold mb-1">${p.nom}</h4>
+                            <p class="text-red-600 font-bold mb-2">${p.prix} FCFA</p>
+                            <button onclick="ajouterAuPanier(${index})" class="bg-black text-white text-xs px-4 py-2 rounded-full uppercase font-bold hover:bg-red-600 transition">Acheter</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function ouvrirAdmin() {
+            const code = prompt("Entrez votre code secret (Par défaut : 0000) :");
+            if (code === "0000") {
+                document.getElementById('admin-modal').classList.remove('hidden');
+                majListeAdmin();
+            } else {
+                alert("Code incorrect !");
+            }
+        }
+
+        document.getElementById('form-produit').onsubmit = (e) => {
+            e.preventDefault();
+            const p = {
+                nom: document.getElementById('nom').value,
+                prix: document.getElementById('prix').value,
+                categorie: document.getElementById('categorie').value,
+                img: document.getElementById('img').value
+            };
+            produits.unshift(p);
+            localStorage.setItem('togo_shop_db', JSON.stringify(produits));
+            afficherProduits();
+            majListeAdmin();
+            e.target.reset();
+            alert("Produit ajouté avec succès !");
+        };
+
+        function majListeAdmin() {
+            const list = document.getElementById('admin-list');
+            list.innerHTML = '';
+            produits.forEach((p, i) => {
+                list.innerHTML += `
+                    <div class="flex justify-between items-center p-3 bg-white border rounded shadow-sm">
+                        <div class="flex items-center space-x-3">
+                            <img src="${p.img}" class="w-10 h-10 object-cover rounded">
+                            <span class="font-medium">${p.nom}</span>
+                        </div>
+                        <button onclick="supprimer(${i})" class="text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                `;
+            });
+        }
+
+        function supprimer(i) {
+            if(confirm("Supprimer cet article ?")) {
+                produits.splice(i, 1);
+                localStorage.setItem('togo_shop_db', JSON.stringify(produits));
+                majListeAdmin();
+                afficherProduits();
+            }
+        }
+
+        function togglePanier() {
+            document.getElementById('cart-panel').classList.toggle('hidden');
+        }
+
+        function ajouterAuPanier(i) {
+            panier.push(produits[i]);
+            document.getElementById('cart-count').innerText = panier.length;
+            majPanier();
+            togglePanier();
+        }
+
+        function majPanier() {
+            const content = document.getElementById('cart-content');
+            let total = 0;
+            content.innerHTML = '';
+            if (panier.length === 0) {
+                content.innerHTML = '<p class="text-gray-500 italic">Le panier est vide.</p>';
+            }
+            panier.forEach((item, index) => {
+                total += parseInt(item.prix);
+                content.innerHTML += `
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <div>
+                            <p class="font-bold text-sm">${item.nom}</p>
+                            <p class="text-xs text-red-600">${item.prix} F</p>
+                        </div>
+                        <button onclick="retirerPanier(${index})" class="text-gray-400">&times;</button>
+                    </div>
+                `;
+            });
+            document.getElementById('cart-total').innerText = total;
+        }
+
+        function retirerPanier(index) {
+            panier.splice(index, 1);
+            document.getElementById('cart-count').innerText = panier.length;
+            majPanier();
+        }
+
+        function commanderWhatsApp() {
+            if (panier.length === 0) return alert("Votre panier est vide !");
+            let message = "*NOUVELLE COMMANDE LOMÉ SHOP*\n\n";
+            panier.forEach(item => {
+                message += `• ${item.nom} : ${item.prix} FCFA\n`;
+            });
+            message += `\n*TOTAL : ${document.getElementById('cart-total').innerText} FCFA*`;
+            message += `\n\nJe suis intéressé par ces articles. Merci de me confirmer la disponibilité.`;
+            
+            // REMPLACER LE NUMÉRO CI-DESSOUS PAR VOTRE NUMÉRO TOGO (ex: 22890...)
+            const monNumero = "22890000000"; 
+            window.open(`https://wa.me/${monNumero}?text=${encodeURIComponent(message)}`);
+        }
+
+        // Démarrage
+        afficherProduits();
+    </script>
+</body>
+</html>
+
+```
